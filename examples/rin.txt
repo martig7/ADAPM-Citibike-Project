@@ -1,0 +1,4 @@
+# Optional. Enter one nine-digit RIN after each = in your local rin.txt.
+# Leave either line blank to omit that ID. Do not commit filled-in copies.
+Giancarlo Martinelli=
+Charles Scott=

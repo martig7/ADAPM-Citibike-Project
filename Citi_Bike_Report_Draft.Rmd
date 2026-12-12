@@ -5,7 +5,7 @@ date: "December 12, 2026"
 output:
   pdf_document:
     latex_engine: pdflatex
-    keep_tex: true
+    keep_tex: false
     fig_caption: true
     highlight: null
 geometry: margin=0.85in
@@ -29,6 +29,22 @@ header-includes:
 
 ```{r setup, include=FALSE}
 # Knit from the project folder. Reading the existing fits never starts sampling.
+# The template is shared. Only the local copy may contain student IDs.
+if (!file.exists("rin.txt") && file.exists("examples/rin.txt")) {
+  invisible(file.copy("examples/rin.txt", "rin.txt", overwrite = FALSE))
+}
+rins <- character()
+if (file.exists("rin.txt")) {
+  lines <- trimws(readLines("rin.txt", warn = FALSE, encoding = "UTF-8"))
+  entries <- lines[nzchar(lines) & !startsWith(lines, "#")]
+  values <- trimws(sub("^[^=]*=", "", entries))
+  rins <- values[nzchar(values)]
+  if (any(!grepl("^[0-9]{9}$", rins)) || length(rins) > 2L) {
+    stop("In rin.txt, enter one nine-digit RIN per author or leave the value empty.")
+  }
+}
+rin_line <- if (length(rins)) paste("RIN", paste(rins, collapse = ", ")) else ""
+
 library(brms)
 library(posterior)
 knitr::opts_chunk$set(echo=FALSE, message=FALSE, fig.align="center",
@@ -47,6 +63,7 @@ pictures <- function(...) knitr::include_graphics(file.path(params$plot_dir, c(.
 \begin{center}
 Rensselaer Polytechnic Institute\\
 Applied Data Analysis and Probabilistic Modeling\\
+`r rin_line`
 \end{center}
 
 ```{r map, out.width="88%", fig.cap="Mean daily departures by Citi Bike station in 2025."}

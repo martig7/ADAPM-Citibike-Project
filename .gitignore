@@ -21,6 +21,9 @@ __pycache__/
 /checks/*/report.pdf
 # Local submission copies and build outputs
 /Citi_Bike_Report_Draft.*
+!/Citi_Bike_Report_Draft.Rmd
+/rin.txt
+/Citi_Bike_Report_Draft-*.pdf
 /ADAPM_Project_Template*.pdf
 /*_files/
 *.aux

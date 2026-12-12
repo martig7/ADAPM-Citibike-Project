@@ -4,6 +4,12 @@ We model daily departures at Citi Bike stations using the preceding 28 days of r
 
 The pooled model reduced mean absolute error by 11.5% against a rolling-average baseline on 216 dates in 2026. Its 95% predictive intervals covered 94.6% of station-days and 28.7% of daily totals across eligible stations.
 
+## Optional RINs
+
+Knit [Citi_Bike_Report_Draft.Rmd](Citi_Bike_Report_Draft.Rmd) once to create a local `rin.txt` from the [blank template](examples/rin.txt). You can also copy the template to the project root before knitting. Enter each nine-digit RIN after the corresponding `=` in the local file and knit again. Blank entries are omitted. With both entries blank, the cover has no RIN line.
+
+Keep the template blank. Git ignores the local `rin.txt` and the knitted `Citi_Bike_Report_Draft.pdf`. The linked `Citi_Bike_Report.pdf` is the shared copy without IDs.
+
 ## Reproduce the analysis
 
 Run the following in R from the repository root with Pandoc and LaTeX installed. The saved fits and check summaries let you knit without running Stan.
@@ -11,7 +17,7 @@ Run the following in R from the repository root with Pandoc and LaTeX installed.
 ```r
 install.packages(c("brms", "rstan", "posterior", "bayesplot", "data.table",
                    "matrixStats", "ggplot2", "scales", "knitr", "rmarkdown"))
-rmarkdown::render("Citi_Bike_Report.Rmd")
+rmarkdown::render("Citi_Bike_Report_Draft.Rmd")
 ```
 
 To regenerate the checks, run each script from the project root. The first run extracts the compressed station-day CSVs in place.
