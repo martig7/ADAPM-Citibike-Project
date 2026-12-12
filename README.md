@@ -20,7 +20,7 @@ install.packages(c("brms", "rstan", "posterior", "bayesplot", "data.table",
 rmarkdown::render("Citi_Bike_Report_Draft.Rmd")
 ```
 
-To regenerate the checks, run each script from the project root. The first run extracts the compressed station-day CSVs in place.
+To regenerate the checks, run each script from the project root. The first run extracts the compressed station-day CSVs in place. Each script uses [ppc.R](ppc.R) to write CSV data and individual PNG plots under checks/. The R Markdown report draws its figures from the CSVs.
 
 ```sh
 Rscript in-sample-ppc.R
@@ -28,9 +28,9 @@ Rscript held-out-ppc.R
 Rscript held-out-days-ppc.R
 ```
 
-- [Training stations](in-sample-ppc.pdf) covers the 2025 fitting sample.
-- [Other stations](held-out-ppc.pdf) covers 2,130 stations excluded from fitting. Preliminary results informed model selection.
-- [Later dates](held-out-days-ppc.pdf) covers 268 training stations in 2026, conditional on observed weather and recent ridership. See [archive coverage](processed_data/test_2026/archives.csv).
+- [Training stations](checks/in-sample/) covers the 2025 fitting sample.
+- [Other stations](checks/held-out/) covers 2,130 stations excluded from fitting. Preliminary results informed model selection.
+- [Later dates](checks/held-out-days/) covers 268 training stations in 2026, conditional on observed weather and recent ridership. See [archive coverage](processed_data/test_2026/archives.csv).
 
 The fitting scripts use a local CmdStan 2.40.0 installation and OpenCL. Adjust the CmdStan path and device for your hardware before refitting. Run convergence.R to inspect the selected fit.
 
