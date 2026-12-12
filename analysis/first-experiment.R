@@ -1,4 +1,4 @@
-# From the project folder, run source("first-experiment.R") to fit the model.
+# From the project folder, run source("analysis/first-experiment.R") to fit the model.
 .libPaths(c(".stan/Rlib", .libPaths()))
 cmdstanr::set_cmdstan_path(".stan/cmdstan-2.40.0")
 # Make the project-local TBB runtime available to CmdStan's worker processes.
@@ -6,7 +6,7 @@ tbb_dir <- file.path(cmdstanr::cmdstan_path(), "stan/lib/stan_math/lib/tbb")
 if (!tbb_dir %in% strsplit(Sys.getenv("PATH"), .Platform$path.sep, fixed = TRUE)[[1]]) {
   Sys.setenv(PATH = paste(tbb_dir, Sys.getenv("PATH"), sep = .Platform$path.sep))
 }
-source("data_processing.R")
+source("data/data_processing.R")
 library(brms)
 
 prepared <- prepare_ridership_data(n_stations = 300L, seed = 2025L)
@@ -52,6 +52,6 @@ ridership_fit <- brm(
   chains = 4, cores = 4, iter = 2000, warmup = 1000, seed = 2025,
   init = replicate(4, initial_values(), simplify = FALSE),
   control = list(step_size = 0.0002, max_treedepth = 8, adapt_delta = 0.8), refresh = 10,
-  file = "ridership_fit_gpu_300", file_refit = "on_change"
+  file = "analysis/models/ridership_fit_gpu_300", file_refit = "on_change"
 )
 print(summary(ridership_fit))

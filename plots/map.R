@@ -1,22 +1,17 @@
-# Run from the project directory with Rscript plots.R or source("plots.R").
-# Writes plots/citibike_mean_ridership.png. The local Census basemap needs no API key.
+# Run from the project directory with Rscript plots/map.R or source("plots/map.R").
+# Writes plots/images/citibike_mean_ridership.png. The local Census basemap needs no API key.
 # To initialize from downloaded Census files, use --boundaries-zip=PATH and
 # --water-dir=DIR. Otherwise, the public archives are downloaded once.
 
-plots_root <- function() {
-  script <- tryCatch(sys.frame(1L)$ofile, error = function(e) NULL)
-  if (is.null(script)) {
-    script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
-  }
-  if (length(script)) dirname(normalizePath(script[[1L]], mustWork = TRUE)) else getwd()
-}
+source("data/restore_trip_table.R")
+restore_trip_table("data/processed_data/trips.csv")
 
 load_station_means <- function(root) {
   processed <- file.path(root, "processed_data")
   trips_path <- file.path(processed, "trips.csv")
   stations_path <- file.path(processed, "stations.csv")
   if (!file.exists(trips_path)) {
-    stop('Run source("data_processing.R") to build the daily trip counts first.')
+    stop('Run source("data/data_processing.R") to build the daily trip counts first.')
   }
 
   trips <- data.table::fread(
@@ -208,7 +203,7 @@ if (length(missing_packages)) {
   stop("Install required R packages: ", paste(missing_packages, collapse = ", "))
 }
 
-.plots_root <- plots_root()
+.plots_root <- "data"
 .zip_arg <- grep("^--boundaries-zip=", commandArgs(trailingOnly = TRUE), value = TRUE)
 .counties_zip <- if (length(.zip_arg)) sub("^--boundaries-zip=", "", .zip_arg[[1L]]) else ""
 .water_arg <- grep("^--water-dir=", commandArgs(trailingOnly = TRUE), value = TRUE)
@@ -222,6 +217,6 @@ citibike_ridership_map <- make_ridership_map(
   station_mean_ridership, .census_counties, .census_waterways,
   aspect = .map_width / .map_height
 )
-.map_path <- file.path(.plots_root, "plots", "citibike_mean_ridership.png")
+.map_path <- file.path("plots", "images", "citibike_mean_ridership.png")
 save_ridership_map(citibike_ridership_map, .map_path, .map_width, .map_height)
 message("Saved map: ", .map_path)

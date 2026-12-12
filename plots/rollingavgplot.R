@@ -1,5 +1,5 @@
-# Run from the project folder: Rscript rollingavgplot.R
-# To plot one station instead: Rscript rollingavgplot.R --station=2782.02
+# Run from the project folder: Rscript plots/rollingavgplot.R
+# To plot one station instead: Rscript plots/rollingavgplot.R --station=2782.02
 
 packages <- c("data.table", "ggplot2", "ragg")
 missing_packages <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
@@ -7,16 +7,11 @@ if (length(missing_packages)) {
   stop("Install required R packages: ", paste(missing_packages, collapse = ", "))
 }
 
-.rolling_script <- tryCatch(sys.frame(1L)$ofile, error = function(e) NULL)
-if (is.null(.rolling_script)) {
-  .rolling_script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
-}
-.rolling_root <- if (length(.rolling_script)) {
-  dirname(normalizePath(.rolling_script[[1L]], mustWork = TRUE))
-} else getwd()
+source("data/restore_trip_table.R")
+restore_trip_table("data/processed_data/trips.csv")
 
 daily_ridership <- function(path, station_id = NULL) {
-  if (!file.exists(path)) stop('Run source("data_processing.R") to build the daily trip table.')
+  if (!file.exists(path)) stop('Run source("data/data_processing.R") to build the daily trip table.')
   trips <- data.table::fread(path, select = c("date", "station", "ride_count"),
     colClasses = list(character = "station"))
   # Keep the same NYC-area station set as the map and retain zero-ride days.
@@ -57,11 +52,11 @@ make_rolling_plot <- function(daily, station_id = NULL) {
 
 .station_arg <- grep("^--station=", commandArgs(trailingOnly = TRUE), value = TRUE)
 .station_id <- if (length(.station_arg)) sub("^--station=", "", .station_arg[[1L]]) else NULL
-rolling_ridership_daily <- daily_ridership(file.path(.rolling_root, "processed_data", "trips.csv"), .station_id)
+rolling_ridership_daily <- daily_ridership(file.path("data", "processed_data", "trips.csv"), .station_id)
 rolling_ridership_plot <- make_rolling_plot(rolling_ridership_daily, .station_id)
 .file_stem <- if (is.null(.station_id)) "rollingavgplot" else
   paste0("rollingavgplot_", gsub("[^A-Za-z0-9._-]", "_", .station_id))
-.rolling_out <- file.path(.rolling_root, "plots", paste0(.file_stem, ".png"))
+.rolling_out <- file.path("plots", "images", paste0(.file_stem, ".png"))
 dir.create(dirname(.rolling_out), recursive = TRUE, showWarnings = FALSE)
 ggplot2::ggsave(.rolling_out, rolling_ridership_plot, device = ragg::agg_png,
   width = 9, height = 4.8, units = "in", dpi = 240, bg = "white")

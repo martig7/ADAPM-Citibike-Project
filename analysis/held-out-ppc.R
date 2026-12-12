@@ -1,4 +1,4 @@
-source("ppc.R")
+source("analysis/ppc.R")
 
 # Use every eligible station outside the training sample. Compute the lag before
 # filtering weather so the rolling window always covers 28 calendar days.
@@ -21,4 +21,4 @@ for (i in seq_len(nrow(sc))) {
 setorder(cases,station,date)
 stopifnot(!anyNA(cases), !any(cases$station %in% training$selected_stations))
 
-run_ppc(cases, "checks/held-out")
+run_ppc(cases, "analysis/checks/held-out")

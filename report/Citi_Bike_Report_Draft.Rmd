@@ -11,9 +11,9 @@ output:
 geometry: margin=0.85in
 fontsize: 10pt
 params:
-  model_file: "ridership_fit_gpu_300.rds"
-  second_model_file: "ridership_fit_nonhierarchical_log1p_gpu_300.rds"
-  plot_dir: "plots"
+  model_file: "../analysis/models/ridership_fit_gpu_300.rds"
+  second_model_file: "../analysis/models/ridership_fit_nonhierarchical_log1p_gpu_300.rds"
+  plot_dir: "../plots/images"
 header-includes:
   - \usepackage{booktabs,float}
   - \floatplacement{figure}{H}
@@ -30,12 +30,12 @@ header-includes:
 ```{r setup, include=FALSE}
 # Knit from the project folder. Reading the existing fits never starts sampling.
 # The template is shared. Only the local copy may contain student IDs.
-if (!file.exists("rin.txt") && file.exists("examples/rin.txt")) {
-  invisible(file.copy("examples/rin.txt", "rin.txt", overwrite = FALSE))
+if (!file.exists("../rin.txt") && file.exists("../examples/rin.txt")) {
+  invisible(file.copy("../examples/rin.txt", "../rin.txt", overwrite = FALSE))
 }
 rins <- character()
-if (file.exists("rin.txt")) {
-  lines <- trimws(readLines("rin.txt", warn = FALSE, encoding = "UTF-8"))
+if (file.exists("../rin.txt")) {
+  lines <- trimws(readLines("../rin.txt", warn = FALSE, encoding = "UTF-8"))
   entries <- lines[nzchar(lines) & !startsWith(lines, "#")]
   values <- trimws(sub("^[^=]*=", "", entries))
   rins <- values[nzchar(values)]
@@ -47,6 +47,7 @@ rin_line <- if (length(rins)) paste("RIN", paste(rins, collapse = ", ")) else ""
 
 library(brms)
 library(posterior)
+source("../plots/report-plots.R", local = TRUE)
 knitr::opts_chunk$set(echo=FALSE, message=FALSE, fig.align="center",
                       fig.pos="H", fig.width=7, fig.height=3)
 fit <- readRDS(params$model_file)
@@ -255,8 +256,7 @@ The chains agreed closely on the combined baselines. They disagreed about how to
 i <- which.max(st$rhat)
 traces <- array(c(u[,,i],baseline[,,i]),dim=c(niterations(draws),nchains(draws),2),
                 dimnames=list(NULL,NULL,c("Station adjustment","Combined baseline")))
-bayesplot::mcmc_trace(traces,facet_args=list(ncol=1)) +
-  ggplot2::labs(title=paste("Station",ids[i]),x="Post-warmup iteration")
+plot_traces(traces, ids[i])
 ```
 
 \newpage
@@ -279,7 +279,7 @@ fit2 <- readRDS(params$second_model_file)
 common <- setdiff(names(fit2$data), "log_rolling_4wk_z")
 stopifnot(all(vapply(common, function(k)
   identical(fit2$data[[k]], dat[[k]]), logical(1))))
-history <- read.csv("checks/in-sample/station_days.csv.gz",colClasses=c(station="character"))
+history <- read.csv("../analysis/checks/in-sample/station_days.csv.gz",colClasses=c(station="character"))
 stopifnot(all(history$observed == dat$ride_count),
           all(history$station == as.character(dat$station)),
           max(abs(as.numeric(scale(log1p(history$baseline))) - fit2$data$log_rolling_4wk_z)) < 1e-7)
@@ -333,8 +333,7 @@ All 13 parameters passed our convergence criteria. Bulk ESS rose from `r fmt(h$e
 ```{r pooled-trace, fig.height=1.85, out.width="98%", fig.cap="Employment coefficients after warmup. Each color indicates one chain."}
 employment <- as.array(draws2[,,terms2[5:6],drop=FALSE])
 dimnames(employment)[[3]] <- labels2[5:6]
-bayesplot::mcmc_trace(employment,facet_args=list(ncol=2)) +
-  ggplot2::labs(x="Post-warmup iteration")
+plot_pooled_trace(employment)
 ```
 
 \newpage
@@ -360,15 +359,7 @@ The history row uses the raw average in Experiment 1 and its logarithmic transfo
 j <- 3:6
 points2 <- data.frame(predictor=factor(labels2[j],levels=rev(labels2[j])),
                       first=h$mean[j], second=g$mean[j])
-ggplot2::ggplot(points2,ggplot2::aes(y=predictor)) +
-  ggplot2::geom_vline(xintercept=0,colour="grey65",linetype=2) +
-  ggplot2::geom_segment(ggplot2::aes(x=first,xend=second,yend=predictor),colour="grey60") +
-  ggplot2::geom_point(ggplot2::aes(x=first,colour="Hierarchical"),size=2.6) +
-  ggplot2::geom_point(ggplot2::aes(x=second,colour="Pooled"),size=2.6,shape=17) +
-  ggplot2::scale_colour_manual(values=c(Hierarchical="#174963",Pooled="#B74919")) +
-  ggplot2::labs(x="Posterior mean of log-count coefficient",y=NULL,colour=NULL) +
-  ggplot2::theme_minimal(base_size=10) +
-  ggplot2::theme(legend.position="top",panel.grid.minor=ggplot2::element_blank())
+plot_slope_chart(points2)
 ```
 
 In the pooled model, a one-standard-deviation increase in nearby workplace jobs corresponded to `r fmt(100*expm1(g$mean[6]),1)`% more expected departures, consistent with our second hypothesis. The model associated warmer days with more departures and wetter days with fewer. A one-standard-deviation increase in temperature corresponded to a `r fmt(100*expm1(g$mean[3]),1)`% increase in expected departures. A one-standard-deviation increase in precipitation corresponded to a `r fmt(-100*expm1(g$mean[4]),1)`% decrease, holding the remaining predictors fixed.
@@ -379,7 +370,7 @@ In the pooled model, a one-standard-deviation increase in nearby workplace jobs 
 
 ```{r load-checks, include=FALSE}
 groups <- c("2025 training","2025 other stations","2026 later dates")
-dirs <- file.path("checks",c("in-sample","held-out","held-out-days"))
+dirs <- file.path("../analysis/checks",c("in-sample","held-out","held-out-days"))
 read_check <- function(i) {
   f <- function(n) file.path(dirs[i],n)
   stopifnot(readLines(f("model.txt")) == basename(params$second_model_file))
@@ -436,17 +427,10 @@ tab(data.frame(Statistic=c("Mean","Standard deviation","Zero days (%)","95th per
 In 2026 the observed 95th percentile fell within the simulated range of `r fmt(future$p$low[4])` to `r fmt(future$p$high[4])` departures (central 95%). The model again generated too few zeros. Only `r fmt(future$p$low[3],2)`% to `r fmt(future$p$high[3],2)`% of station-days had zero departures in the central 95% of simulations, below the observed `r fmt(future$p$observed[3],2)`%.
 
 ```{r comparison-plot, fig.height=2.15, out.width="98%", fig.cap="Each point represents one station. Points above the diagonal indicate overprediction on average."}
-library(ggplot2)
 pts <- rbind(transform(a$s,group=groups[1]),transform(b$s,group=groups[2]),
              transform(future$s,group=groups[3]))
 pts$group <- factor(pts$group,levels=groups)
-ggplot(pts,aes(actual,predicted)) +
-  geom_abline(slope=1,intercept=0,colour="#B74919",linewidth=.6)+
-  geom_point(size=1,alpha=.45,colour="#174963")+
-  facet_wrap(~group,nrow=1)+coord_equal()+
-  labs(x="Observed daily mean",y="Predicted daily mean")+
-  theme_minimal(base_size=10)+theme(panel.grid.minor=element_blank(),
-    strip.text=element_text(face="bold",colour="#174963"))
+plot_station_comparison(pts)
 ```
 
 \newpage
@@ -456,14 +440,7 @@ ggplot(pts,aes(actual,predicted)) +
 For each 2026 date, we summed the simulated counts across eligible stations within each posterior draw. The middle 95% of these totals gave an interval for that day's combined departures. The set of eligible stations varied by date. The intervals covered `r fmt(100*future$m$coverage,1)`% of individual station-days but only `r sum(covered)` of `r nrow(tot)` daily totals (`r fmt(100*mean(covered),1)`%).
 
 ```{r daily-totals, fig.height=2.35, out.width="100%", fig.cap="Observed totals (orange) and posterior means (blue) across eligible stations in 2026. Shading shows 95 percent predictive intervals. Gaps indicate dates excluded from evaluation."}
-ggplot(tot,aes(date,group=block)) +
-  geom_ribbon(aes(ymin=lo95,ymax=hi95),fill="#8AB7CB",alpha=.65) +
-  geom_line(aes(y=predicted),colour="#174963",linewidth=.45) +
-  geom_point(aes(y=actual),colour="#B74919",size=.8) +
-  scale_x_date(date_breaks="1 month",date_labels="%b") +
-  scale_y_continuous(labels=scales::label_comma()) +
-  labs(x=NULL,y="Daily departures") +
-  theme_minimal(base_size=10) + theme(panel.grid.minor=element_blank())
+plot_daily_totals(tot)
 ```
 
 ## Discussion
@@ -483,4 +460,3 @@ The 2026 test covers existing stations with recorded histories and known weather
 ## AI Use Declaration
 
 Charles used ChatGPT to organize the draft and clarify the modeling and evaluation plan from the presentation. Giancarlo used ChatGPT for code assistance with data preparation, model implementation, GPU configuration, debugging, and convergence analysis. ChatGPT also assisted with organizing the final paper and with brainstorming directionality for investigating the chain divergance in the hierarchical model and for adjusting the pooled model so that it correctly estimated high ridership stations.
-

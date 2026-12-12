@@ -1,4 +1,4 @@
-model_file <- "ridership_fit_nonhierarchical_log1p_gpu_300.rds"
+model_file <- "analysis/models/ridership_fit_nonhierarchical_log1p_gpu_300.rds"
 
 suppressPackageStartupMessages({
   library(brms)
@@ -32,5 +32,5 @@ print(chain_stats)
 
 # Trace and rank plots for the six highest R-hat values.
 pars <- head(diagnostics$variable, 6)
-print(bayesplot::mcmc_trace(draws, pars = pars))
-print(bayesplot::mcmc_rank_overlay(draws, pars = pars))
+source("plots/analysis-plots.R")
+plot_convergence(draws, pars)

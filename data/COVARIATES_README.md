@@ -1,13 +1,13 @@
 # Citi Bike ridership covariates
 
-From the project root, run `source("load_citibike_covariates.R")`. It loads two
+From the project root, run `source("data/load_citibike_covariates.R")`. It loads two
 tables into R without rereading the trip-level file. The loader uses
 `data.table`. To rebuild the CSVs from the original downloaded files, run
-`Rscript --vanilla load_citibike_covariates.R --build`.
+`Rscript --vanilla data/load_citibike_covariates.R --build`.
 
 ## LODES employment
 
-`lodes_2024/lodes_ny_nj_blocks_2024.csv` has one row per 2020 Census block
+`data/lodes_2024/lodes_ny_nj_blocks_2024.csv` has one row per 2020 Census block
 in the NY and NJ LODES geography crosswalks. Its `geoid` is a 15-character
 key. The `service_area` field identifies the five NYC boroughs or Hudson
 County, NJ, which includes Jersey City and Hoboken. The latitude and longitude
@@ -34,7 +34,7 @@ origin–destination flow table.
 
 ## Central Park weather
 
-`central_park_weather_2025/central_park_daily_weather_2025.csv` has one row
+`data/central_park_weather_2025/central_park_daily_weather_2025.csv` has one row
 per NOAA daily observation date in 2025. The station is NY CITY CENTRAL
 PARK (`USW00094728`). Temperature is in Celsius, precipitation and snow
 measurements are in millimeters, and wind speeds are in meters per second.

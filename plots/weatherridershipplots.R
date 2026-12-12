@@ -1,5 +1,5 @@
-# Run from the project folder: Rscript weatherridershipplots.R
-# Writes two PNGs to plots/ using the processed Citi Bike and weather tables.
+# Run from the project folder: Rscript plots/weatherridershipplots.R
+# Writes two PNGs to plots/images/ using the processed Citi Bike and weather tables.
 
 packages <- c("data.table", "ggplot2", "ragg")
 missing_packages <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
@@ -7,20 +7,15 @@ if (length(missing_packages)) {
   stop("Install required R packages: ", paste(missing_packages, collapse = ", "))
 }
 
-.weather_plot_script <- tryCatch(sys.frame(1L)$ofile, error = function(e) NULL)
-if (is.null(.weather_plot_script)) {
-  .weather_plot_script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
-}
-.weather_plot_root <- if (length(.weather_plot_script)) {
-  dirname(normalizePath(.weather_plot_script[[1L]], mustWork = TRUE))
-} else getwd()
+source("data/restore_trip_table.R")
+restore_trip_table("data/processed_data/trips.csv")
 
 load_daily_weather_ridership <- function(root) {
   processed <- file.path(root, "processed_data")
   trip_path <- file.path(processed, "trips.csv")
   weather_path <- file.path(processed, "weather.csv")
   if (!all(file.exists(c(trip_path, weather_path)))) {
-    stop('Run source("data_processing.R") to build the daily trip and weather tables.')
+    stop('Run source("data/data_processing.R") to build the daily trip and weather tables.')
   }
 
   trips <- data.table::fread(trip_path, select = c("date", "station", "ride_count"),
@@ -69,10 +64,10 @@ make_precipitation_scatter <- function(daily) {
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 }
 
-weather_ridership_daily <- load_daily_weather_ridership(.weather_plot_root)
+weather_ridership_daily <- load_daily_weather_ridership("data")
 temperature_ridership_plot <- make_weather_time_plot(weather_ridership_daily)
 precipitation_ridership_plot <- make_precipitation_scatter(weather_ridership_daily)
-.weather_plot_out <- file.path(.weather_plot_root, "plots")
+.weather_plot_out <- file.path("plots", "images")
 dir.create(.weather_plot_out, recursive = TRUE, showWarnings = FALSE)
 ggplot2::ggsave(file.path(.weather_plot_out, "temperature_ridership_over_time.png"),
   temperature_ridership_plot, device = ragg::agg_png, width = 8.5, height = 5.5,

@@ -1,4 +1,4 @@
-# Run from the project folder: Rscript lodesridershipplots.R
+# Run from the project folder: Rscript plots/lodesridershipplots.R
 # Writes one PNG each for nearby LODES origins and destinations vs. ridership.
 
 packages <- c("data.table", "ggplot2", "ragg", "scales")
@@ -7,17 +7,12 @@ if (length(missing_packages)) {
   stop("Install required R packages: ", paste(missing_packages, collapse = ", "))
 }
 
-.lodes_plot_script <- tryCatch(sys.frame(1L)$ofile, error = function(e) NULL)
-if (is.null(.lodes_plot_script)) {
-  .lodes_plot_script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
-}
-.lodes_plot_root <- if (length(.lodes_plot_script)) {
-  dirname(normalizePath(.lodes_plot_script[[1L]], mustWork = TRUE))
-} else getwd()
+source("data/restore_trip_table.R")
+restore_trip_table("data/processed_data/trips.csv")
 
 load_station_lodes_ridership <- function(root) {
   paths <- file.path(root, "processed_data", c("trips.csv", "lodes.csv"))
-  if (!all(file.exists(paths))) stop('Run source("data_processing.R") to build the input tables.')
+  if (!all(file.exists(paths))) stop('Run source("data/data_processing.R") to build the input tables.')
 
   trips <- data.table::fread(paths[1L], select = c("station", "ride_count"),
     colClasses = list(character = "station"))
@@ -46,7 +41,7 @@ make_lodes_scatter <- function(stations, count, x_label, transform = "identity",
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 }
 
-station_lodes_ridership <- load_station_lodes_ridership(.lodes_plot_root)
+station_lodes_ridership <- load_station_lodes_ridership("data")
 origins_ridership_plot <- make_lodes_scatter(station_lodes_ridership, "origin_count",
   "LODES job origins within 500 m")
 # Job destinations have a long upper tail. Square-root scaling expands the
@@ -55,7 +50,7 @@ destinations_ridership_plot <- make_lodes_scatter(station_lodes_ridership, "dest
   "LODES job destinations within 500 m (square-root scale)", transform = "sqrt",
   breaks = c(0, 2500, 10000, 25000, 50000, 100000, 200000, 300000))
 
-.lodes_plot_out <- file.path(.lodes_plot_root, "plots")
+.lodes_plot_out <- file.path("plots", "images")
 dir.create(.lodes_plot_out, recursive = TRUE, showWarnings = FALSE)
 for (file_name in c("origins_ridership_scatter", "destinations_ridership_scatter")) {
   plot <- if (file_name == "origins_ridership_scatter") origins_ridership_plot else destinations_ridership_plot

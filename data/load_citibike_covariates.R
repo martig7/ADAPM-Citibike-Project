@@ -1,6 +1,6 @@
-# From the project root: source("load_citibike_covariates.R")
+# From the project root: source("data/load_citibike_covariates.R")
 # Rebuild both CSVs from the saved originals:
-# Rscript --vanilla load_citibike_covariates.R --build
+# Rscript --vanilla data/load_citibike_covariates.R --build
 
 if (!requireNamespace("data.table", quietly = TRUE)) {
   stop('Install data.table with install.packages("data.table").')

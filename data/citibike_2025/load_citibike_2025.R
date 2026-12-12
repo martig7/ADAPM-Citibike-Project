@@ -1,8 +1,8 @@
 # From the project root in RStudio or Positron:
-# source("citibike_2025/load_citibike_2025.R")
+# source("data/citibike_2025/load_citibike_2025.R")
 #
 # From a terminal:
-# Rscript --vanilla citibike_2025/load_citibike_2025.R
+# Rscript --vanilla data/citibike_2025/load_citibike_2025.R
 
 .citibike_script <- tryCatch(sys.frame(1)$ofile, error = function(e) NULL)
 if (is.null(.citibike_script)) {
@@ -11,7 +11,7 @@ if (is.null(.citibike_script)) {
 .citibike_dir <- if (length(.citibike_script)) {
   dirname(normalizePath(.citibike_script[[1L]], mustWork = TRUE))
 } else {
-  "citibike_2025"
+  "data/citibike_2025"
 }
 
 load_citibike_2025 <- function(

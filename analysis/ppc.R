@@ -1,14 +1,14 @@
 # Shared setup for the three checks. Run the individual *-ppc.R scripts.
-model_file <- "ridership_fit_nonhierarchical_log1p_gpu_300.rds"
+model_file <- "analysis/models/ridership_fit_nonhierarchical_log1p_gpu_300.rds"
 n_draws <- 400L
 
 suppressPackageStartupMessages({
   library(brms)
   library(data.table)
   library(matrixStats)
-  library(ggplot2)
 })
-source("data_processing.R")
+source("data/data_processing.R")
+source("plots/analysis-plots.R")
 fit <- readRDS(model_file)
 training <- prepare_ridership_data(n_stations = 300L, seed = 2025L, log_rolling = TRUE)
 
@@ -23,6 +23,8 @@ for (key in names(fit$data)) {
 
 run_ppc <- function(cases, output, daily_totals = FALSE) {
   dir.create(output, recursive = TRUE, showWarnings = FALSE)
+  image_dir <- file.path("plots", "images", basename(output))
+  dir.create(image_dir, recursive = TRUE, showWarnings = FALSE)
   path <- function(name) file.path(output, name)
   if (daily_totals) {
     dates <- sort(unique(cases$date))
@@ -99,25 +101,13 @@ run_ppc <- function(cases, output, daily_totals = FALSE) {
     fwrite(by_day,path("days.csv"))
     metrics[, `:=`(station_days = nrow(daily), days = nrow(by_day),
                   daily_total_coverage = mean(by_day$covered))]
-    by_day[, block := cumsum(c(TRUE, diff(as.integer(date)) != 1L))]
-    totals_plot <- ggplot(by_day, aes(as.Date(date), group = block)) +
-      geom_ribbon(aes(ymin = lo95, ymax = hi95), fill = "#8AB7CB", alpha = .65) +
-      geom_line(aes(y = predicted), colour = "#174963") +
-      geom_point(aes(y = actual), colour = "#B74919", size = .9) +
-      scale_x_date(date_breaks = "1 month", date_labels = "%b") +
-      labs(x = NULL, y = "Daily departures") + theme_minimal()
-    ggsave(path("daily_totals.png"), totals_plot, width = 8, height = 3, dpi = 300)
+    save_day_plot(by_day, image_dir)
   }
 
   writeLines(basename(model_file), path("model.txt"))
   fwrite(metrics, path("metrics.csv"))
   fwrite(ppc, path("predictive_checks.csv"))
   fwrite(by_station, path("stations.csv"))
-  station_plot <- ggplot(by_station, aes(actual, predicted)) +
-    geom_abline(slope = 1, intercept = 0, colour = "#B74919") +
-    geom_point(alpha = .45, colour = "#174963") +
-    coord_equal() + theme_minimal() +
-    labs(x = "Observed daily mean", y = "Predicted daily mean")
-  ggsave(path("station_means.png"), station_plot, width = 4, height = 4, dpi = 300)
+  save_station_plot(by_station, image_dir)
   invisible(daily)
 }

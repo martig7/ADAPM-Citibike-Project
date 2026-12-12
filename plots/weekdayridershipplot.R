@@ -1,5 +1,5 @@
-# Run from the project folder: Rscript weekdayridershipplot.R
-# Writes plots/weekdayridershipplot.png using the processed station-day data.
+# Run from the project folder: Rscript plots/weekdayridershipplot.R
+# Writes plots/images/weekdayridershipplot.png using the processed station-day data.
 
 packages <- c("data.table", "ggplot2", "ragg")
 missing_packages <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
@@ -7,16 +7,11 @@ if (length(missing_packages)) {
   stop("Install required R packages: ", paste(missing_packages, collapse = ", "))
 }
 
-.weekday_script <- tryCatch(sys.frame(1L)$ofile, error = function(e) NULL)
-if (is.null(.weekday_script)) {
-  .weekday_script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
-}
-.weekday_root <- if (length(.weekday_script)) {
-  dirname(normalizePath(.weekday_script[[1L]], mustWork = TRUE))
-} else getwd()
+source("data/restore_trip_table.R")
+restore_trip_table("data/processed_data/trips.csv")
 
 summarize_weekday_ridership <- function(path) {
-  if (!file.exists(path)) stop('Run source("data_processing.R") to build the daily trip table.')
+  if (!file.exists(path)) stop('Run source("data/data_processing.R") to build the daily trip table.')
   trips <- data.table::fread(path, select = c("date", "station", "ride_count"),
     colClasses = list(character = "station"))
   # Use the same Citi Bike network as the other plots and keep zero-ride days.
@@ -32,7 +27,7 @@ summarize_weekday_ridership <- function(path) {
   result[order(weekday)]
 }
 
-weekday_ridership <- summarize_weekday_ridership(file.path(.weekday_root, "processed_data", "trips.csv"))
+weekday_ridership <- summarize_weekday_ridership(file.path("data", "processed_data", "trips.csv"))
 weekday_ridership_plot <- ggplot2::ggplot(weekday_ridership,
     ggplot2::aes(x = weekday, y = mean_ride_starts)) +
   ggplot2::geom_col(width = 0.65, fill = "#2166ac") +
@@ -44,7 +39,7 @@ weekday_ridership_plot <- ggplot2::ggplot(weekday_ridership,
   ggplot2::theme(panel.grid.major.x = ggplot2::element_blank(),
     panel.grid.minor = ggplot2::element_blank())
 
-.weekday_out <- file.path(.weekday_root, "plots", "weekdayridershipplot.png")
+.weekday_out <- file.path("plots", "images", "weekdayridershipplot.png")
 dir.create(dirname(.weekday_out), recursive = TRUE, showWarnings = FALSE)
 ggplot2::ggsave(.weekday_out, weekday_ridership_plot, device = ragg::agg_png,
   width = 8, height = 4.5, units = "in", dpi = 240, bg = "white")

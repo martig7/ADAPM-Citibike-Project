@@ -1,16 +1,10 @@
-# From the project root: source("data_processing.R")
-# Force a rebuild: Rscript --vanilla data_processing.R --rebuild
-# The first run writes three analysis CSVs to processed_data/.
+# From the project root: source("data/data_processing.R")
+# Force a rebuild: Rscript --vanilla data/data_processing.R --rebuild
+# The first run writes three analysis CSVs to data/processed_data/.
 
-.processing_script <- tryCatch(sys.frame(1L)$ofile, error = function(e) NULL)
-if (is.null(.processing_script)) {
-  .processing_script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
-}
-.processing_root <- if (length(.processing_script)) {
-  dirname(normalizePath(.processing_script[[1L]], mustWork = TRUE))
-} else {
-  getwd()
-}
+# Analysis scripts and plot scripts are launched from the repository root.
+.processing_root <- if (file.exists("data/data_processing.R")) "data" else "."
+.processing_root <- normalizePath(.processing_root, mustWork = TRUE)
 
 library(data.table)
 
@@ -247,14 +241,7 @@ prepare_ridership_data <- function(n_stations = 300L, seed = 2025L, log_rolling 
        station_log_means = station_log_means)
 }
 
-# GitHub distributes the station-day tables as compressed CSVs.
-# Leave existing local data untouched, including any later rebuilds.
-restore_trip_table <- function(path) {
-  archive <- paste0(path, ".zip")
-  if (!file.exists(path) && file.exists(archive)) {
-    unzip(archive, files=basename(path), exdir=dirname(path), overwrite=FALSE)
-  }
-}
+source(file.path(.processing_root, "restore_trip_table.R"))
 restore_trip_table(.processing_files[["trips"]])
 
 if (!all(file.exists(.processing_files)) || "--rebuild" %in% commandArgs(trailingOnly = TRUE)) {
@@ -272,7 +259,7 @@ cat(sprintf(
   format(nrow(lodes_table), big.mark = ",")
 ))
 
-# Run Rscript data_processing.R --test-2026 to rebuild the separate test inputs.
+# Run Rscript data/data_processing.R --test-2026 to rebuild the separate test inputs.
 .test_dir <- file.path(.processing_root, "processed_data", "test_2026")
 
 read_test_archive <- function(zip_path) {
