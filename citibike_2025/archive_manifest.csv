@@ -1,0 +1,25 @@
+source_system,source_month,archive_name,source_url,archive_bytes,csv_parts,rows,min_started_at,max_started_at,starts_outside_archive_month
+NYC,2025-01,202501-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202501-citibike-tripdata.zip,414213312,3,2124475,2024-12-30 23:41:25.635,2025-01-31 23:58:14.634,207
+JC,2025-01,JC-202501-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202501-citibike-tripdata.csv.zip,1742971,1,50611,2024-12-31 23:46:42.360,2025-01-31 23:53:42.476,2
+NYC,2025-02,202502-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202502-citibike-tripdata.zip,396008433,3,2031257,2025-01-31 09:26:50.490,2025-02-28 23:58:02.884,273
+JC,2025-02,JC-202502-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202502-citibike-tripdata.csv.zip,1608676,1,45255,2025-01-31 19:03:25.935,2025-02-28 23:54:17.954,2
+NYC,2025-03,202503-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202503-citibike-tripdata.zip,618260276,4,3168271,2025-02-28 08:43:52.291,2025-03-31 23:56:56.495,410
+JC,2025-03,JC-202503-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202503-citibike-tripdata.csv.zip,2691428,1,73293,2025-02-28 23:48:19.708,2025-03-31 23:32:53.701,4
+NYC,2025-04,202504-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202504-citibike-tripdata.zip,727249076,4,3724596,2025-03-31 02:22:50.612,2025-04-30 23:58:20.015,101
+JC,2025-04,JC-202504-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202504-citibike-tripdata.csv.zip,2818397,1,81553,2025-03-31 22:52:58.542,2025-04-30 23:56:58.045,1
+NYC,2025-05,202505-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202505-citibike-tripdata.zip,844446636,5,4325553,2025-04-29 23:02:37.671,2025-05-31 23:58:06.793,542
+JC,2025-05,JC-202505-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202505-citibike-tripdata.csv.zip,3096305,1,93227,2025-04-30 11:59:53.703,2025-05-31 23:54:24.941,5
+NYC,2025-06,202506-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202506-citibike-tripdata.zip,929043436,5,4759345,2025-05-30 23:47:29.703,2025-06-30 23:58:25.278,886
+JC,2025-06,JC-202506-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202506-citibike-tripdata.csv.zip,3493084,1,97124,2025-05-31 23:50:18.689,2025-06-30 23:50:35.987,10
+NYC,2025-07,202507-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202507-citibike-tripdata.zip,973875638,5,4988053,2025-06-29 23:16:34.475,2025-07-31 23:57:27.342,780
+JC,2025-07,JC-202507-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202507-citibike-tripdata.csv.zip,3883467,1,107726,2025-06-30 16:38:26.651,2025-07-31 23:46:53.078,14
+NYC,2025-08,202508-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202508-citibike-tripdata.zip,1000258641,6,5121533,2025-07-30 23:00:23.818,2025-08-31 23:58:17.885,290
+JC,2025-08,JC-202508-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202508-citibike-tripdata.csv.zip,3654182,1,108441,2025-07-31 23:56:05.473,2025-08-31 23:56:06.377,1
+NYC,2025-09,202509-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202509-citibike-tripdata.zip,1032411368,6,5287447,2025-08-30 23:27:40.264,2025-09-30 23:58:26.908,931
+JC,2025-09,JC-202509-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202509-citibike-tripdata.csv.zip,4251679,1,116071,2025-08-31 09:13:55.738,2025-09-30 23:55:47.838,16
+NYC,2025-10,202510-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202510-citibike-tripdata.zip,924115389,5,4731900,2025-09-30 02:10:54.819,2025-10-31 23:58:16.325,639
+JC,2025-10,JC-202510-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/JC-202510-citibike-tripdata.zip,3599746,1,104205,2025-09-30 08:27:54.048,2025-10-31 23:54:52.363,16
+NYC,2025-11,202511-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202511-citibike-tripdata.zip,667113932,4,3417052,2025-10-31 01:00:18.978,2025-11-30 23:57:47.774,1097
+JC,2025-11,JC-202511-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202511-citibike-tripdata.csv.zip,2681589,1,76724,2025-10-31 15:31:05.224,2025-11-30 23:55:32.867,18
+NYC,2025-12,202512-citibike-tripdata.zip,https://s3.amazonaws.com/tripdata/202512-citibike-tripdata.zip,407790791,3,2091620,2025-11-30 15:46:22.694,2025-12-31 23:57:28.999,137
+JC,2025-12,JC-202512-citibike-tripdata.csv.zip,https://s3.amazonaws.com/tripdata/JC-202512-citibike-tripdata.csv.zip,1733900,1,48474,2025-11-30 23:53:55.612,2025-12-31 23:47:35.095,2

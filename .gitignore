@@ -1,0 +1,32 @@
+# Local toolchain, scratch files and IDE state
+/.stan/
+/tmp/
+/.Rproj.user/
+.Rhistory
+.RData
+.Renviron
+.env
+*.Rproj
+__pycache__/
+# Original archives, expanded data and derived inputs
+/citibike_2025/raw/
+/citibike_2025/citibike_trips_2025.csv
+/citibike_2026/raw/
+/lodes_2024/
+/processed_data/trips.csv
+/processed_data/test_2026/trips_test.csv
+/processed_data/test_2026/model_test.csv
+/checks/held-out/station_days.csv.gz
+/checks/held-out-days/station_days.csv.gz
+/checks/*/report.pdf
+# Local submission copies and build outputs
+/Citi_Bike_Report_Draft.*
+/ADAPM_Project_Template*.pdf
+/*_files/
+*.aux
+*.log
+*.tex
+/Rplots.pdf
+/*.zip
+/plots/*.html
+/ridership_fit_nonhierarchical_gpu_300.rds
