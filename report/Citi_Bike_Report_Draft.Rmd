@@ -90,7 +90,7 @@ We began with a hierarchical model because two stations with similar weather and
 
 We fit both models using 2025 Citi Bike records, the latest complete calendar year available when we began the project. We counted trips by starting station and local start date. For each station, we included days with zero recorded departures between its first and last recorded rides. This avoids treating dates before the first ride as zero-demand days, although a zero within the observed period can still reflect a closure. We excluded LA Metro demonstration stations.
 
-For station $s$ on date $t$, we calculated the trailing average from the preceding 28 calendar days. The target day's count does not enter its own predictor.
+For station $s$ on date $t$, we calculated the trailing average from the preceding 28 calendar days.
 
 $$
 R_{s,t}=\frac{1}{28}\sum_{k=1}^{28}Y_{s,t-k}.
@@ -98,7 +98,7 @@ $$
 
 We required a complete 28-day history and both weather measurements on the target date. We used the midpoint of the daily minimum and maximum temperatures in degrees Celsius and the 24-hour precipitation total in millimeters from NOAA's Central Park station. We treated weekday as a categorical variable with Monday as the reference.
 
-We used 2024 Census LEHD Origin-Destination Employment Statistics (LODES) to measure employment near each station. We summed job counts for census blocks whose internal points fell within 500 meters of the station. Origins count jobs by workers' home locations and destinations count jobs by workplace locations. These measures describe the surrounding area. They do not trace individual Citi Bike trips.
+We used 2024 Census LEHD Origin-Destination Employment Statistics (LODES) to measure employment near each station. We summed job counts for census blocks whose internal points fell within 500 meters of the station. Origins count jobs by workers' home locations and destinations count jobs by workplace locations. These measures describe the surrounding area's density, but they don't describe the number of rides that area recieves.
 
 Of 2,430 eligible stations and 763,618 station-days, we randomly selected `r fmt(length(unique(dat$station)))` stations without replacement using seed 2025. We retained all `r fmt(nrow(dat))` eligible station-days for those stations. We standardized the five continuous predictors using their means and standard deviations across these station-days. This sample allowed us to compare model specifications at a lower computational cost.
 
@@ -252,7 +252,7 @@ tab(data.frame(Diagnostic=c("Median bulk ESS","Median R-hat","Maximum R-hat"),
 
 The chains agreed closely on the combined baselines. They disagreed about how to divide those baselines among the intercept, employment predictors, and station adjustments. For example, the median correlation across stations between the overall intercept and the station adjustment in the saved draws was `r fmt(median(rho),3)`. An increase in the overall intercept could be offset by a decrease in many station adjustments with little change in the fitted counts.
 
-```{r traces, fig.height=3.8, out.width="100%", fig.cap="Trace plots for the station with the highest adjustment R-hat. Each color represents one chain. The vertical scales differ."}
+```{r traces, fig.height=3.8, out.width="100%", fig.cap="Trace plots for the station with the highest adjustment R-hat."}
 i <- which.max(st$rhat)
 traces <- array(c(u[,,i],baseline[,,i]),dim=c(niterations(draws),nchains(draws),2),
                 dimnames=list(NULL,NULL,c("Station adjustment","Combined baseline")))
@@ -263,7 +263,13 @@ plot_traces(traces, ids[i])
 
 ## Experiment 2: Non-hierarchical regression
 
-We replaced the station intercepts with one shared intercept. Preliminary predictions grew exponentially with the 28-day average at busy stations because the log link turned each additional unit into a constant multiplier. Station 6140.05 averaged 648 daily departures in the 28 days before October 7. The preliminary model predicted about 123,000 departures on October 7. Riders made 698.
+```{r station-example, include=FALSE}
+history <- read.csv("../analysis/checks/in-sample/station_days.csv.gz",colClasses=c(station="character"))
+example <- history[history$station=="6140.05" & history$date=="2025-10-08", ]
+stopifnot(nrow(example)==1)
+```
+
+We replaced the station intercepts with one shared intercept. Preliminary predictions grew exponentially with the 28-day average at busy stations because the log link turned each additional unit into a constant multiplier. For example, station 6140.05 averaged `r fmt(example$baseline)` daily departures in the 28 days before October 8. The preliminary model predicted about 107,000 departures on October 8, compared with `r fmt(example$observed)` observed.
 
 For Experiment 2 we kept the same `r fmt(nrow(dat))` observations and standardized $L_{s,t}=\log(1+R_{s,t})$, which accommodates zero averages.
 
@@ -279,13 +285,10 @@ fit2 <- readRDS(params$second_model_file)
 common <- setdiff(names(fit2$data), "log_rolling_4wk_z")
 stopifnot(all(vapply(common, function(k)
   identical(fit2$data[[k]], dat[[k]]), logical(1))))
-history <- read.csv("../analysis/checks/in-sample/station_days.csv.gz",colClasses=c(station="character"))
 stopifnot(all(history$observed == dat$ride_count),
           all(history$station == as.character(dat$station)),
           max(abs(as.numeric(scale(log1p(history$baseline))) - fit2$data$log_rolling_4wk_z)) < 1e-7)
 sd_log <- sd(log1p(history$baseline))
-example <- history$predicted[history$station=="6140.05" & history$date=="2025-10-07"]
-stopifnot(length(example)==1)
 draws2 <- as_draws_array(fit2)
 stats2 <- as.data.frame(summarise_draws(draws2, "mean",
                                         "rhat","ess_bulk","ess_tail"))
@@ -340,7 +343,7 @@ plot_pooled_trace(employment)
 
 ## How the parameter estimates changed
 
-In Experiment 2, doubling $1+R$ multiplies expected departures by $2^{\beta_L/s_L}$, where $s_L$ is the training standard deviation of $L$. At the posterior mean, this multiplier was `r fmt(2^(g$mean[2]/sd_log),2)`. For the October 7 example, the revised forecast was `r fmt(example)` departures, compared with 698 observed.
+In Experiment 2, doubling $1+R$ multiplies expected departures by $2^{\beta_L/s_L}$, where $s_L$ is the training standard deviation of $L$. At the posterior mean, this multiplier was `r fmt(2^(g$mean[2]/sd_log),2)`. For the October 8 example, the revised forecast was `r fmt(example$predicted)` departures, compared with `r fmt(example$observed)` observed.
 
 ```{r coefficient-comparison}
 intervals <- t(vapply(terms2,function(k)
@@ -411,7 +414,7 @@ tab(data.frame(Sample=groups, "MAE"=fmt(m$mae,2),
     "Errors in departures per station-day and coverage of 95 percent predictive intervals.")
 ```
 
-Relative to the 28-day average, the model reduced mean absolute error (MAE) by `r gain(b$m)`% at other stations and `r gain(future$m)`% on later dates. Root mean squared error (RMSE) also fell in both tests.
+Relative to the 28-day average (labelled baseline), the model reduced mean absolute error (MAE) by `r gain(b$m)`% at other stations and `r gain(future$m)`% on later dates. Root mean squared error (RMSE) also fell in both tests.
 
 ```{r ppc-table}
 summary_row <- function(result) {
