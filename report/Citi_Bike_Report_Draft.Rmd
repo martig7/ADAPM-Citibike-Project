@@ -74,15 +74,15 @@ pictures("citibike_mean_ridership.png")
 \newpage
 
 ## Introduction
-A Citi Bike station can run out of bikes when departures are high or run out of open docks when arrivals are high. Forecasts of station-level demand can help operators anticipate busy locations and inform decisions about rebalancing and station capacity. Our project asks how well we can predict the number of daily departures from a station using recent ridership, calendar and weather information, and employment patterns near the station. Daily departures measure outgoing demand. Operational decisions about dock availability would also require information about arrivals, timing, and inventory.
+Citi Bike operators need to anticipate where bikes or open docks may run out. How accurately can we predict daily departures at each station using recent ridership, weather, day of the week, and nearby employment? Recorded departures can understate demand when bikes run out. Planning for dock availability also requires information about arrivals, trip timing, and inventory.
 
-We began with a hierarchical model because two stations with similar weather and nearby employment can have very different ridership. We wanted to know how much a station-specific intercept would add once we already knew the station's recent ridership and the number of jobs associated with nearby homes and workplaces. Our first experiment exposed a practical difficulty. The model estimated a combined baseline for each station much more consistently than it estimated the individual contributions to that baseline. Our second experiment removed the station intercepts. We also changed how recent ridership enters the model after preliminary predictions were implausibly high at busy stations. We tested the revised model on other stations in 2025 and on later dates at the original stations in 2026.
+Our hierarchical model estimated each station's baseline ridership more reliably than it separated the contributions of nearby employment and station-specific effects. A pooled (non-hierarchical) model with a log-transformed 28-day rolling average improved on the rolling average alone. Its predictive intervals, however, substantially understated uncertainty in daily totals across stations.
 
 ### Hypotheses
 
-1. Holding other predictors fixed, we expect fewer departures on wetter days and more departures on warmer days over the range in which warmer conditions make cycling more comfortable.
-2. We expect stations near more workplaces to have more departures, since workers can begin trips near their workplaces at the end of the day.
-3. We expect recent ridership to predict future ridership. We tested whether weather, weekday, and employment data improve on a forecast that simply uses the previous four weeks' average.
+1. Holding other predictors fixed, we expect fewer departures on wetter days and more on warmer days when added warmth makes cycling more comfortable.
+2. We expect more departures near concentrations of workplace jobs because commuters may start their return trips there.
+3. We expect a model combining the 28-day rolling average with weather, day of the week, and employment to predict departures more accurately than the rolling average alone.
 
 ## Methods
 
@@ -90,7 +90,7 @@ We began with a hierarchical model because two stations with similar weather and
 
 We fit both models using 2025 Citi Bike records, the latest complete calendar year available when we began the project. We counted trips by starting station and local start date. For each station, we included days with zero recorded departures between its first and last recorded rides. This avoids treating dates before the first ride as zero-demand days, although a zero within the observed period can still reflect a closure. We excluded LA Metro demonstration stations.
 
-For station $s$ on date $t$, we calculated the trailing average from the preceding 28 calendar days.
+For station $s$ on date $t$, we calculated the 28-day rolling average of recorded departures $Y$ using only prior days.
 
 $$
 R_{s,t}=\frac{1}{28}\sum_{k=1}^{28}Y_{s,t-k}.
@@ -98,9 +98,13 @@ $$
 
 We required a complete 28-day history and both weather measurements on the target date. We used the midpoint of the daily minimum and maximum temperatures in degrees Celsius and the 24-hour precipitation total in millimeters from NOAA's Central Park station. We treated weekday as a categorical variable with Monday as the reference.
 
-We used 2024 Census LEHD Origin-Destination Employment Statistics (LODES) to measure employment near each station. We summed job counts for census blocks whose internal points fell within 500 meters of the station. Origins count jobs by workers' home locations and destinations count jobs by workplace locations. These measures describe the surrounding area's density, but they don't describe the number of rides that area recieves.
+We used 2024 Census LEHD Origin-Destination Employment Statistics (LODES) to measure local employment density. For census blocks with internal points within 500 meters of each station, we counted jobs by workers' home locations (residential jobs, $O$) and workplace locations (workplace jobs, $D$).
 
 Of 2,430 eligible stations and 763,618 station-days, we randomly selected `r fmt(length(unique(dat$station)))` stations without replacement using seed 2025. We retained all `r fmt(nrow(dat))` eligible station-days for those stations. We standardized the five continuous predictors using their means and standard deviations across these station-days. This sample allowed us to compare model specifications at a lower computational cost.
+
+### Evaluation design
+
+We used the remaining 2025 stations for validation when choosing how to model the rolling average. We reserved 2026 dates at training stations for the final test. We compared the pooled model with the 28-day rolling average using mean absolute error (MAE) and root mean squared error (RMSE). We also checked how often 95% predictive intervals contained the observed counts.
 
 \newpage
 
@@ -124,11 +128,11 @@ u_s\mid\sigma_u &\sim \mathcal N(0,\sigma_u^2).
 \end{aligned}
 $$
 
-Stars denote standardized predictors. $T$ and $P$ represent temperature and precipitation, while $O$ and $D$ represent origins and destinations. The weekday effect $\gamma_{d(t)}$ is zero on Monday. We allowed each station its own adjustment $u_s$ to the shared intercept $\alpha$. We assumed exchangeable station adjustments and common slopes across stations. Conditional on the predictors, station effects, and past counts, we modeled no additional serial dependence.
+Stars denote standardized predictors. $T$ and $P$ represent temperature and precipitation. The weekday effect $\gamma_{d(t)}$ is zero on Monday. We allowed each station its own adjustment $u_s$ to the shared intercept $\alpha$. We assumed exchangeable station adjustments and common slopes across stations. Conditional on the predictors, station effects, and past counts, we modeled no additional serial dependence.
 
 ### Priors and computation
 
-The presentation proposed default priors. For the first fit we specified independent normal priors for the centered intercept and slopes and an exponential prior for the station standard deviation. We retained the default prior for the negative binomial shape. In the table, the second normal parameter is the standard deviation.
+We assigned independent normal priors to the centered intercept and slopes, an exponential prior to the station standard deviation, and the default prior to the negative binomial shape. The second normal parameter is the standard deviation.
 
 ```{r prior-table}
 p <- fit$prior
@@ -140,12 +144,12 @@ prior_text <- sub("^normal", "Normal", p$prior[idx])
 prior_text[3:7] <- sprintf("Normal(0, %.3f)", as.numeric(
   sub(".*[,] *([^)]*).*", "\\1", prior_text[3:7])))
 tab(data.frame(Parameter=c("Centered intercept","Weekday contrasts","Rolling average",
-                           "Temperature","Precipitation","Origins","Destinations",
+                           "Temperature","Precipitation","Residential jobs","Workplace jobs",
                            "Station standard deviation","Shape"),
                Prior=prior_text), "Prior distributions used in the first experiment.")
 ```
 
-The intercept prior centers the expected count for a station with zero adjustment at roughly $e^3=20$ departures when all design columns are at their means. The slope priors preserve the original scales we chose before standardizing the predictors. In particular, this gives the destination coefficient a much wider prior than the origin coefficient. We did not test sensitivity to that choice.
+The intercept prior centers the expected count for a station with zero adjustment at roughly $e^3=20$ departures when all design columns are at their means. The slope priors preserve the original scales we chose before standardizing the predictors. In particular, this gives the workplace jobs coefficient a much wider prior than the residential jobs coefficient. We did not test sensitivity to that choice.
 
 We fit the model in R using `brms`, CmdStanR, and OpenCL acceleration. We ran four parallel No-U-Turn Sampler chains for 2,000 iterations each, including 1,000 warmup iterations per chain. We used a maximum tree depth of 8 and a target acceptance probability of 0.8. We examined trace and rank plots, rank-normalized split $\widehat R$, bulk and tail effective sample size (ESS), divergent transitions, and tree depth. We used $\widehat R<1.01$ and ESS of at least 400 as screening criteria across the four chains.
 
@@ -157,7 +161,7 @@ We fit the model in R using `brms`, CmdStanR, and OpenCL acceleration. We ran fo
 
 In the network-wide 2025 summaries, average departures per station rose through the spring and fell in the autumn. Friday had the highest weekday average at 60.3 departures per station, compared with 48.4 on Sunday. Temperature followed a similar seasonal pattern to ridership, making it difficult to separate the two from the plots alone. Stations with similar nearby employment counts also showed a wide range of average ridership.
 
-```{r history, out.width="47%", fig.show="hold", fig.cap="Daily departures and their trailing average (left) and weekday means (right)."}
+```{r history, out.width="47%", fig.show="hold", fig.cap="Daily departures and their 28-day rolling average (left) and weekday means (right)."}
 pictures("rollingavgplot.png","weekdayridershipplot.png")
 ```
 
@@ -190,14 +194,14 @@ stopifnot(identical(station_vars, paste0("r_station[",gsub(" ",".",ids),",Interc
 full <- as.numeric(table(dat$station)) == 337
 ```
 
-Even with the `r nrow(st)`-station sample and GPU acceleration, the slowest parallel chain took `r fmt(max(minutes),1)` minutes including warmup. The four chains produced `r fmt(ndraws(draws))` post-warmup draws. We observed `r divergences` divergences, and `r hits` transitions (`r fmt(100*hits/length(depth),2)`%) reached the tree depth limit. The main difficulty was how slowly the chains explored the station effects.
+Despite GPU acceleration, the slowest chain took `r fmt(max(minutes),1)` minutes including warmup. Across `r fmt(ndraws(draws))` post-warmup draws, no transitions diverged and only `r fmt(100*hits/length(depth),2)`% reached the tree depth limit. The main problem was poor mixing of the station effects.
 
 ```{r parameter-table}
 d <- stats[c("sd_station__Intercept","b_Intercept","b_origin_count_z",
              "b_destination_count_z","b_rolling_4wk_z","b_temperature_midrange_c_z",
              "b_precipitation_mm_z"),]
-tab(data.frame(Parameter=c("Station standard deviation","Overall intercept","Origins",
-                          "Destinations","Rolling average","Temperature","Precipitation"),
+tab(data.frame(Parameter=c("Station standard deviation","Overall intercept","Residential jobs",
+                          "Workplace jobs","Rolling average","Temperature","Precipitation"),
                "R-hat"=fmt(d$rhat,3), "Bulk ESS"=fmt(d$ess_bulk),
                "Tail ESS"=fmt(d$ess_tail),check.names=FALSE),
     "Post-warmup diagnostics for selected parameters.")
@@ -216,7 +220,7 @@ tab(data.frame(Chain=seq_along(minutes), "Minutes"=fmt(minutes,1),
 
 Of the `r nrow(st)` station adjustments, `r sum(bad)` failed at least one screening criterion. The median bulk ESS was only `r fmt(median(st$ess_bulk),1)`. Sparse station histories alone are unlikely to explain this result. The `r sum(full)` stations with all 337 eligible days had a median bulk ESS of `r fmt(median(st$ess_bulk[full]),1)`.
 
-The coefficients for the time-varying predictors mixed more consistently. For a one-standard-deviation increase, the estimated log count changed by `r fmt(stats["b_rolling_4wk_z","mean"],3)` for recent ridership, `r fmt(stats["b_temperature_midrange_c_z","mean"],3)` for temperature, and `r fmt(stats["b_precipitation_mm_z","mean"],3)` for precipitation. These directions agree with our hypotheses. We treat them as preliminary because other parts of the joint fit mixed poorly. The first fit alone gives us little confidence in the estimated workplace association.
+The rolling average and weather coefficients mixed well. Higher recent ridership and warmer temperatures predicted more departures, while heavier precipitation predicted fewer. Poor mixing elsewhere in the model makes these estimates preliminary and the workplace association particularly uncertain.
 
 \newpage
 
@@ -261,7 +265,7 @@ plot_traces(traces, ids[i])
 
 \newpage
 
-## Experiment 2: Non-hierarchical regression
+## Experiment 2: Pooled negative binomial regression
 
 ```{r station-example, include=FALSE}
 history <- read.csv("../analysis/checks/in-sample/station_days.csv.gz",colClasses=c(station="character"))
@@ -269,9 +273,9 @@ example <- history[history$station=="6140.05" & history$date=="2025-10-08", ]
 stopifnot(nrow(example)==1)
 ```
 
-We replaced the station intercepts with one shared intercept. Preliminary predictions grew exponentially with the 28-day average at busy stations because the log link turned each additional unit into a constant multiplier. For example, station 6140.05 averaged `r fmt(example$baseline)` daily departures in the 28 days before October 8. The preliminary model predicted about 107,000 departures on October 8, compared with `r fmt(example$observed)` observed.
+We replaced the station-specific intercepts with a shared intercept. In the preliminary pooled model, the log link made each additional departure in the 28-day rolling average multiply the expected count by a fixed factor. This exponential growth produced implausible predictions at busy stations.
 
-For Experiment 2 we kept the same `r fmt(nrow(dat))` observations and standardized $L_{s,t}=\log(1+R_{s,t})$, which accommodates zero averages.
+Using the same `r fmt(nrow(dat))` observations, we transformed the rolling average to $L_{s,t}=\log(1+R_{s,t})$ before standardizing it. Adding one accommodates zero averages.
 
 $$
 \log\mu_{s,t}=\alpha+\beta_L L^*_{s,t}+\gamma_{d(t)}
@@ -279,6 +283,8 @@ $$
 $$
 
 Holding other predictors fixed, expected counts now follow a power of $1+R_{s,t}$. We used a Normal(0, 1) prior on the slope per unit of unstandardized $L$, retaining the other shared priors and sampler settings. 
+
+Station 6140.05 averaged `r fmt(example$baseline)` daily departures in the 28 days before October 8, 2025. For October 8, the preliminary pooled model predicted about 107,000 departures and the revised model predicted `r fmt(example$predicted)`. The station recorded `r fmt(example$observed)` departures.
 
 ```{r second-fit, include=FALSE}
 fit2 <- readRDS(params$second_model_file)
@@ -297,7 +303,7 @@ terms <- c("b_Intercept","b_rolling_4wk_z","b_temperature_midrange_c_z",
            "b_precipitation_mm_z","b_origin_count_z","b_destination_count_z",
            paste0("b_day_of_week", c("Tue","Wed","Thu","Fri","Sat","Sun")), "shape")
 labels2 <- c("Intercept","Rolling average","Temperature","Precipitation",
-             "Origins","Destinations","Tuesday","Wednesday","Thursday",
+             "Residential jobs","Workplace jobs","Tuesday","Wednesday","Thursday",
              "Friday","Saturday","Sunday","Shape")
 h <- stats[terms,]
 terms2 <- terms
@@ -331,7 +337,7 @@ tab(data.frame(Metric=c("Slowest chain (seconds)","Maximum R-hat",
     "Sampler diagnostics for the 12 regression coefficients and shape in each model.")
 ```
 
-All 13 parameters passed our convergence criteria. Bulk ESS rose from `r fmt(h$ess_bulk[5])` to `r fmt(g$ess_bulk[5])` for origins and from `r fmt(h$ess_bulk[6])` to `r fmt(g$ess_bulk[6])` for destinations.
+All 13 pooled model parameters passed our convergence criteria. Bulk ESS increased from `r fmt(h$ess_bulk[5])` to `r fmt(g$ess_bulk[5])` for residential jobs and from `r fmt(h$ess_bulk[6])` to `r fmt(g$ess_bulk[6])` for workplace jobs.
 
 ```{r pooled-trace, fig.height=1.85, out.width="98%", fig.cap="Employment coefficients after warmup. Each color indicates one chain."}
 employment <- as.array(draws2[,,terms2[5:6],drop=FALSE])
@@ -343,7 +349,7 @@ plot_pooled_trace(employment)
 
 ## How the parameter estimates changed
 
-In Experiment 2, doubling $1+R$ multiplies expected departures by $2^{\beta_L/s_L}$, where $s_L$ is the training standard deviation of $L$. At the posterior mean, this multiplier was `r fmt(2^(g$mean[2]/sd_log),2)`. For the October 8 example, the revised forecast was `r fmt(example$predicted)` departures, compared with `r fmt(example$observed)` observed.
+In Experiment 2, doubling $1+R$ multiplies expected departures by $2^{\beta_L/s_L}$, where $s_L$ is the training standard deviation of $L$. At the posterior mean, this multiplier was `r fmt(2^(g$mean[2]/sd_log),2)`.
 
 ```{r coefficient-comparison}
 intervals <- t(vapply(terms2,function(k)
@@ -356,7 +362,7 @@ tab(data.frame(Parameter=labels2, Hierarchical=fmt(h$mean,3), Pooled=fmt(g$mean,
     "Posterior means and pooled minus hierarchical differences. Diagnostics are for Experiment 2.")
 ```
 
-The history row uses the raw average in Experiment 1 and its logarithmic transformation in Experiment 2. This also changes the reference value for the intercept, so we omit both differences. Other continuous slopes measure changes in log expected counts per training standard deviation. Weekday effects are relative to Monday. Differences are descriptive because several hierarchical parameters mixed poorly and both the station effects and history term changed.
+The rolling average row uses the untransformed average in Experiment 1 and its logarithmic transformation in Experiment 2. This also changes the reference value for the intercept, so we omit both differences. Other continuous slopes measure changes in log expected counts per training standard deviation. Weekday effects are relative to Monday. Differences are descriptive because several hierarchical parameters mixed poorly and both the station effects and rolling average transformation changed.
 
 ```{r slope-chart, fig.height=2.25, out.width="97%", fig.cap="Posterior means for the four continuous predictors measured on the same scale in both models."}
 j <- 3:6
@@ -365,14 +371,14 @@ points2 <- data.frame(predictor=factor(labels2[j],levels=rev(labels2[j])),
 plot_slope_chart(points2)
 ```
 
-In the pooled model, a one-standard-deviation increase in nearby workplace jobs corresponded to `r fmt(100*expm1(g$mean[6]),1)`% more expected departures, consistent with our second hypothesis. The model associated warmer days with more departures and wetter days with fewer. A one-standard-deviation increase in temperature corresponded to a `r fmt(100*expm1(g$mean[3]),1)`% increase in expected departures. A one-standard-deviation increase in precipitation corresponded to a `r fmt(-100*expm1(g$mean[4]),1)`% decrease, holding the remaining predictors fixed.
+Holding other predictors fixed, a one-standard-deviation increase in temperature corresponded to `r fmt(100*expm1(g$mean[3]),1)`% more expected departures. The same increase on the standardized scale corresponded to `r fmt(-100*expm1(g$mean[4]),1)`% fewer departures for precipitation and `r fmt(100*expm1(g$mean[6]),1)`% more for workplace jobs. These associations support our first two hypotheses.
 
 \newpage
 
-## Posterior predictive checks and held-out performance
+## Posterior predictive checks, validation, and testing
 
 ```{r load-checks, include=FALSE}
-groups <- c("2025 training","2025 other stations","2026 later dates")
+groups <- c("2025 training","2025 validation stations","2026 test dates")
 dirs <- file.path("../analysis/checks",c("in-sample","held-out","held-out-days"))
 read_check <- function(i) {
   f <- function(n) file.path(dirs[i],n)
@@ -398,9 +404,9 @@ m <- rbind(a$m[cols],b$m[cols],future$m[cols])
 gain <- function(x) fmt(100*(1-x$mae/x$baseline_mae),1)
 ```
 
-For each group we simulated `r a$m$draws` datasets from the Experiment 2 posterior. We checked the fit on the training data, then predicted `r fmt(b$m$days)` station-days at `r fmt(b$m$stations)` other stations in 2025. We examined those errors while choosing the transformation, so we reserved later dates for a final test.
+We simulated `r a$m$draws` datasets from the pooled model's posterior for each sample. The 2025 validation sample comprised `r fmt(b$m$days)` station-days at `r fmt(b$m$stations)` stations excluded from fitting.
 
-### Predicting later dates at familiar stations
+### 2026 test dates at familiar stations
 
 Without refitting, we predicted `r fmt(future$m$station_days)` station-days across `r future$m$days` dates in 2026 at `r future$m$stations` of the 300 training stations. We used the 2025 scaling constants, recorded weather and each station's preceding 28 observed days, including December 2025 for January predictions. These are one-day-ahead predictions conditional on weather.
 
@@ -414,7 +420,7 @@ tab(data.frame(Sample=groups, "MAE"=fmt(m$mae,2),
     "Errors in departures per station-day and coverage of 95 percent predictive intervals.")
 ```
 
-Relative to the 28-day average (labelled baseline), the model reduced mean absolute error (MAE) by `r gain(b$m)`% at other stations and `r gain(future$m)`% on later dates. Root mean squared error (RMSE) also fell in both tests.
+The pooled model had lower MAE and RMSE than the 28-day rolling average (baseline) in both validation and testing.
 
 ```{r ppc-table}
 summary_row <- function(result) {
@@ -422,8 +428,8 @@ summary_row <- function(result) {
   sprintf("%.2f / %.2f",p$observed,p$simulated_median)
 }
 tab(data.frame(Statistic=c("Mean","Standard deviation","Zero days (%)","95th percentile"),
-  "2025 training"=summary_row(a),"2025 other stations"=summary_row(b),
-  "2026 later dates"=summary_row(future),check.names=FALSE),
+  "2025 training"=summary_row(a),"2025 validation stations"=summary_row(b),
+  "2026 test dates"=summary_row(future),check.names=FALSE),
   "Observed value / median across simulated datasets for each station-day statistic.")
 ```
 
@@ -440,7 +446,7 @@ plot_station_comparison(pts)
 
 ## How well did the model predict daily totals?
 
-For each 2026 date, we summed the simulated counts across eligible stations within each posterior draw. The middle 95% of these totals gave an interval for that day's combined departures. The set of eligible stations varied by date. The intervals covered `r fmt(100*future$m$coverage,1)`% of individual station-days but only `r sum(covered)` of `r nrow(tot)` daily totals (`r fmt(100*mean(covered),1)`%).
+For each 2026 test date, we summed departures across eligible stations within each posterior predictive draw. The middle 95% of these sums formed the predictive interval for that day's total. The set of eligible stations varied by date.
 
 ```{r daily-totals, fig.height=2.35, out.width="100%", fig.cap="Observed totals (orange) and posterior means (blue) across eligible stations in 2026. Shading shows 95 percent predictive intervals. Gaps indicate dates excluded from evaluation."}
 plot_daily_totals(tot)
@@ -448,11 +454,13 @@ plot_daily_totals(tot)
 
 ## Discussion
 
-The pooled model beat the 28-day average in both tests, supporting our third hypothesis. Transforming recent ridership curbed extreme predictions at busy stations. The hierarchical fit estimated combined station baselines more consistently than their individual components. Its poor mixing limits what we can conclude about how much variation nearby employment explains. We changed both the history term and station effects, so the comparison cannot isolate their contributions.
+Compared with the 28-day rolling average, the pooled model reduced MAE by `r gain(b$m)`% at the 2025 validation stations and `r gain(future$m)`% on the 2026 test dates, supporting our third hypothesis. Because we changed both the station effects and the rolling average transformation, we cannot isolate their individual contributions.
 
-The daily totals reveal a limitation that station averages obscure. Our simulations treat station counts as independent given the predictors and a shared parameter draw. When many stations have higher or lower demand than expected on the same day, their errors add up. A common daily effect could capture some of this variation. For forecasting, we would need to simulate that effect for each new date.
+The weak workplace association likely reflects how much the rolling average already tells us about each station. If stations near more jobs consistently serve more riders, their 28-day averages will already capture much of that difference. Comparing stations with similar recent ridership therefore leaves little additional variation for workplace employment to explain.
 
-The 2026 test covers existing stations with recorded histories and known weather. It does not establish accuracy for newly opened stations or uncertain weather forecasts. Central Park observations may miss local conditions, and departures can understate demand when bikes run out.
+The 95% predictive intervals covered `r fmt(100*future$m$coverage,1)`% of station-days but only `r sum(covered)` of `r nrow(tot)` daily totals (`r fmt(100*mean(covered),1)`%). Our simulations assume conditional independence across stations, so they miss days when errors move together. Future work could add a holiday indicator to capture changes in commuting across stations on the same day. A shared daily effect could capture remaining fluctuations and would need to be simulated for new dates.
+
+The 2026 test used existing stations and observed weather. Accuracy may differ for new stations or when using weather forecasts. Central Park measurements may also miss local conditions.
 
 ## Data sources
 
@@ -462,4 +470,4 @@ The 2026 test covers existing stations with recorded histories and known weather
 
 ## AI Use Declaration
 
-Charles used ChatGPT to organize the draft and clarify the modeling and evaluation plan from the presentation. Giancarlo used ChatGPT for code assistance with data preparation, model implementation, GPU configuration, debugging, and convergence analysis. ChatGPT also assisted with organizing the final paper and with brainstorming directionality for investigating the chain divergance in the hierarchical model and for adjusting the pooled model so that it correctly estimated high ridership stations.
+Charles used ChatGPT to organize the draft and clarify the modeling and evaluation plan. Giancarlo used ChatGPT for data preparation, model implementation, GPU configuration, debugging, and convergence analysis. ChatGPT also helped edit the paper, investigate poor mixing in the hierarchical model, and address extreme predictions at busy stations.
