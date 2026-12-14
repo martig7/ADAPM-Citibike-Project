@@ -1,11 +1,5 @@
 # From the project folder, run source("analysis/first-experiment.R") to fit the model.
-.libPaths(c(".stan/Rlib", .libPaths()))
-cmdstanr::set_cmdstan_path(".stan/cmdstan-2.40.0")
-# Make the project-local TBB runtime available to CmdStan's worker processes.
-tbb_dir <- file.path(cmdstanr::cmdstan_path(), "stan/lib/stan_math/lib/tbb")
-if (!tbb_dir %in% strsplit(Sys.getenv("PATH"), .Platform$path.sep, fixed = TRUE)[[1]]) {
-  Sys.setenv(PATH = paste(tbb_dir, Sys.getenv("PATH"), sep = .Platform$path.sep))
-}
+source("analysis/stan-setup.R")
 source("data/data_processing.R")
 library(brms)
 
@@ -46,12 +40,12 @@ initial_values <- function() {
 }
 
 ridership_fit <- brm(
-  backend = "cmdstanr", opencl = brms::opencl(c(0, 0)),  # NVIDIA RTX 3070 Ti
+  backend = stan_backend, opencl = stan_opencl,
   formula = ridership_formula, data = model_data,
   family = ridership_family, prior = ridership_priors,
   chains = 4, cores = 4, iter = 2000, warmup = 1000, seed = 2025,
   init = replicate(4, initial_values(), simplify = FALSE),
   control = list(step_size = 0.0002, max_treedepth = 8, adapt_delta = 0.8), refresh = 10,
-  file = "analysis/models/ridership_fit_gpu_300", file_refit = "on_change"
+  file = "analysis/models/ridership_fit_gpu_300", file_refit = refit_mode
 )
 print(summary(ridership_fit))

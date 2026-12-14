@@ -101,9 +101,16 @@ run_ppc <- function(cases, output, daily_totals = FALSE) {
     fwrite(by_day,path("days.csv"))
     metrics[, `:=`(station_days = nrow(daily), days = nrow(by_day),
                   daily_total_coverage = mean(by_day$covered))]
+    setcolorder(metrics, c("stations", "days", "station_days", "daily_total_coverage"))
     save_day_plot(by_day, image_dir)
   }
 
+  # Report how much of the total error comes from the largest 1% of forecasts.
+  top <- order(daily$predicted, decreasing = TRUE)[seq_len(ceiling(N * 0.01))]
+  err <- abs(daily$predicted - daily$observed)
+  metrics[, `:=`(median_abs_error = median(err), top_error_share = sum(err[top]) / sum(err),
+                top_coverage = mean(observed[top] >= lower[top] & observed[top] <= upper[top]))]
+  fwrite(daily[head(top, 10L)], path("largest_predictions.csv"))
   writeLines(basename(model_file), path("model.txt"))
   fwrite(metrics, path("metrics.csv"))
   fwrite(ppc, path("predictive_checks.csv"))

@@ -150,22 +150,33 @@ build_citibike_tables <- function(root = .processing_root, outputs = .processing
   weather <- make_weather_table(file.path(
     root, "central_park_weather_2025", "central_park_daily_weather_2025.csv"
   ))
-  blocks <- fread(
-    file.path(root, "lodes_2024", "lodes_ny_nj_blocks_2024.csv"),
-    select = c("latitude", "longitude", "jobs_by_worker_residence", "jobs_at_workplace")
-  )
+  block_path <- file.path(root, "lodes_2024", "lodes_ny_nj_blocks_2024.csv")
   station_data <- summarize_station_departures(file.path(
     root, "citibike_2025", "citibike_trips_2025.csv"
   ))
-  cat("Matching census blocks within 500 m of departure stations.\n")
-  flush.console()
-  lodes <- match_lodes_to_stations(station_data$stations, blocks)
+  if (file.exists(block_path)) {
+    cat("Matching census blocks within 500 m of departure stations.\n")
+    blocks <- fread(block_path, select = c("latitude", "longitude",
+                                           "jobs_by_worker_residence", "jobs_at_workplace"))
+    lodes <- match_lodes_to_stations(station_data$stations, blocks)
+  } else {
+    # A clone includes the station coordinates and their 500 m counts.
+    saved <- fread(file.path(root, "processed_data", "stations.csv"), colClasses=c(station="character"))
+    lodes <- fread(outputs[["lodes"]], colClasses=c(station="character"))
+    if (!isTRUE(all.equal(saved, station_data$stations, tolerance=1e-9, check.attributes=FALSE))) {
+      stop("Station locations changed. Restore ", block_path, " to recompute LODES counts.")
+    }
+    message("Reusing LODES counts for matching station locations.")
+  }
   stopifnot(identical(lodes$station, station_data$stations$station))
 
   dir.create(dirname(outputs[["weather"]]), recursive = TRUE, showWarnings = FALSE)
   fwrite(weather, outputs[["weather"]], na = "")
   fwrite(station_data$trips, outputs[["trips"]], na = "")
-  fwrite(lodes, outputs[["lodes"]], na = "")
+  if (file.exists(block_path)) {
+    fwrite(lodes, outputs[["lodes"]], na = "")
+    fwrite(station_data$stations, file.path(dirname(outputs[["lodes"]]), "stations.csv"), na = "")
+  }
   print(station_data$audit)
   cat(sprintf("Stations without valid departure coordinates: %d\n", sum(is.na(lodes$origin_count))))
   invisible(NULL)

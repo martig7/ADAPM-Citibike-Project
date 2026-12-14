@@ -371,7 +371,7 @@ points2 <- data.frame(predictor=factor(labels2[j],levels=rev(labels2[j])),
 plot_slope_chart(points2)
 ```
 
-Holding other predictors fixed, a one-standard-deviation increase in temperature corresponded to `r fmt(100*expm1(g$mean[3]),1)`% more expected departures. The same increase on the standardized scale corresponded to `r fmt(-100*expm1(g$mean[4]),1)`% fewer departures for precipitation and `r fmt(100*expm1(g$mean[6]),1)`% more for workplace jobs. These associations support our first two hypotheses.
+Holding other predictors fixed, a one-standard-deviation increase in temperature corresponded to `r fmt(100*expm1(g$mean[3]),1)`% more expected departures. The same increase on the standardized scale corresponded to `r fmt(-100*expm1(g$mean[4]),1)`% fewer departures for precipitation and `r fmt(100*expm1(g$mean[6]),1)`% more for workplace jobs. These associations support our first hypothesis and provide limited support for the second.
 
 \newpage
 

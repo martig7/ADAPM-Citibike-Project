@@ -9,6 +9,7 @@
 *.Rproj
 __pycache__/
 # Original archives, expanded data and derived inputs
+/data/**/*.part
 /data/citibike_2025/raw/
 /data/citibike_2025/citibike_trips_2025.csv
 /data/citibike_2026/raw/

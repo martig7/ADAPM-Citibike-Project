@@ -1,6 +1,8 @@
 # Citi Bike ridership covariates
 
-From the project root, run `source("data/load_citibike_covariates.R")`. It loads two
+From a fresh clone, run `python data/download_lodes.py` followed by
+`Rscript data/load_citibike_covariates.R --build` from the project root.
+For subsequent sessions, run `source("data/load_citibike_covariates.R")`. It loads two
 tables into R without rereading the trip-level file. The loader uses
 `data.table`. To rebuild the CSVs from the original downloaded files, run
 `Rscript --vanilla data/load_citibike_covariates.R --build`.

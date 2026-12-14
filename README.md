@@ -19,30 +19,87 @@ Keep the template blank. Git ignores the local `rin.txt` and the knitted `Citi_B
 
 ## Reproduce the analysis
 
-Run the following in R from the repository root with Pandoc and LaTeX installed. The saved fits and check summaries let you knit without running Stan.
+Run commands from the repository root. For a fresh checkout, start with
+
+```sh
+git clone https://github.com/martig7/ADAPM-Citibike-Project.git
+cd ADAPM-Citibike-Project
+```
+
+Use Python 3.9 or later (standard library only) and R with `Rscript`. Substitute `python3` for `python` if needed. Install Pandoc and a LaTeX distribution with `pdflatex` for the PDF. In R, install the packages once.
 
 ```r
 install.packages(c("brms", "rstan", "posterior", "bayesplot", "data.table",
-                   "matrixStats", "ggplot2", "scales", "knitr", "rmarkdown"))
-rmarkdown::render("report/Citi_Bike_Report_Draft.Rmd")
+                   "matrixStats", "ggplot2", "scales", "knitr", "rmarkdown",
+                   "readr", "sf", "ragg", "viridisLite"))
 ```
 
-To regenerate the checks, run each script from the project root. The first run extracts the compressed station-day CSVs in place. Each script uses [ppc.R](analysis/ppc.R) to write CSV data under `analysis/checks/` and PNGs under `plots/images/`. The R Markdown report draws its figures from the CSVs.
+**Quick start** — To reproduce the paper using the included models and check summaries, go straight to step 4. To rerun the predictive checks with the published data, start at step 3. The R scripts extract the compressed station-day tables automatically.
+
+### 1. Download the raw inputs
+
+Allow about 30 GB of free space for a full rebuild, including roughly 15 GB of downloads, the 9.7 GB combined trip CSV and scratch space. Run these commands in a terminal.
 
 ```sh
+python data/download_citibike.py
+python data/download_lodes.py
+```
+
+- [Citi Bike](https://s3.amazonaws.com/tripdata/index.html) supplies [24 NYC and Jersey City archives for 2025](data/citibike_2025/archive_manifest.csv) and [nine NYC archives for 2026](data/processed_data/test_2026/archives.csv). The test period covers January through August and November. The script combines the 2025 trips in `data/citibike_2025/citibike_trips_2025.csv`. R reads the 2026 ZIPs directly. Keep extra monthly ZIPs out of `data/citibike_2026/raw/` to reproduce the same test sample.
+- [LODES](https://lehd.ces.census.gov/data/lodes/LODES8/) supplies the NY and NJ geography crosswalks and 2024 residence and workplace counts for all jobs. The six files go in `data/lodes_2024/raw/`.
+- The repository includes both years of Central Park weather observations and the map boundaries. See the [covariate notes](data/COVARIATES_README.md) for definitions and sources.
+
+Rerun either command after an interruption. Completed archives are checked and reused. Combining the 46,773,806 trip records for 2025 can take several minutes.
+
+### 2. Build the training and test tables
+
+```sh
+Rscript data/load_citibike_covariates.R --build
+Rscript data/data_processing.R --rebuild --test-2026
+```
+
+The first command joins 426,791 Census blocks to employment counts and processes the 2025 weather observations. The second aggregates daily departures, matches jobs within 500 m of each station and builds the 2026 test data. The published 2025 panel has 832,278 station-days and 2,453 stations. Outputs go to `data/processed_data/` and its `test_2026/` subdirectory.
+
+To regenerate the exploratory figures in `plots/images/`, run
+
+```sh
+Rscript plots/map.R
+Rscript plots/rollingavgplot.R
+Rscript plots/weekdayridershipplot.R
+Rscript plots/weatherridershipplots.R
+Rscript plots/lodesridershipplots.R
+```
+
+### 3. Check the models and predictions
+
+The repository includes the two fitted models. To fit them again from scratch, follow the optional refit instructions below before running these checks.
+
+```sh
+Rscript analysis/convergence.R
 Rscript analysis/in-sample-ppc.R
 Rscript analysis/held-out-ppc.R
 Rscript analysis/held-out-days-ppc.R
 ```
 
-- [Training stations](analysis/checks/in-sample/) covers the 2025 fitting sample.
-- [Other stations](analysis/checks/held-out/) covers 2,130 stations excluded from fitting. Preliminary results informed model selection.
-- [Later dates](analysis/checks/held-out-days/) covers 268 training stations in 2026, conditional on observed weather and recent ridership. See [archive coverage](data/processed_data/test_2026/archives.csv).
+The convergence script inspects the pooled model. The predictive checks write CSV summaries under `analysis/checks/` and figures under `plots/images/`. They cover the [training sample](analysis/checks/in-sample/), [2,130 other stations](analysis/checks/held-out/) and [268 training stations on 216 dates in 2026](analysis/checks/held-out-days/). The later-date check conditions on observed weather and recent ridership. Preliminary results from other stations informed model selection.
 
-The fitting scripts use a local CmdStan 2.40.0 installation and OpenCL. Adjust the CmdStan path and device for your hardware before refitting. Run `Rscript analysis/convergence.R` to inspect the selected fit.
+### 4. Knit the report
 
-## Data
+```sh
+Rscript -e "rmarkdown::render('report/Citi_Bike_Report_Draft.Rmd')"
+```
 
-The repository includes processed tables, plots, model draws, and check summaries. Raw trip archives, expanded trip records, Census block files, local toolchains, and submission copies with student IDs stay outside Git. Rebuilding the aggregates from raw sources requires these additional data files. See [covariate notes](data/COVARIATES_README.md) and the [2025 trip manifest](data/citibike_2025/archive_manifest.csv).
+The output is `report/Citi_Bike_Report_Draft.pdf`. A fresh clone leaves the RIN line blank. See [Optional RINs](#optional-rins) above.
 
-Sources include [Citi Bike System Data](https://citibikenyc.com/system-data), [NOAA daily summaries](https://www.ncei.noaa.gov/access/search/data-search/daily-summaries), and [Census LODES](https://lehd.ces.census.gov/data/).
+### Optional refit from scratch
+
+Use a separate checkout if you want to keep the published model files and summaries unchanged. The following commands **replace the saved fits**. Run step 3 and step 4 afterward to update the results.
+
+```sh
+Rscript analysis/first-experiment.R --refit
+Rscript analysis/second-experiment.R --refit
+```
+
+A fresh clone uses RStan on CPU and needs an R-compatible C++ toolchain (Rtools on Windows). Each fit runs four chains and may take hours. The original workstation uses CmdStanR and OpenCL device (0, 0) when `.stan/cmdstan-2.40.0` exists. The filenames retain the original GPU labels on both backends. Without `--refit`, the experiment scripts reuse matching fits. The first experiment is the hierarchical model with convergence problems discussed in the paper. The second is the pooled model used for prediction. Sampling results can vary by platform, so review the diagnostics and reported numbers after refitting.
+
+Raw archives, expanded trip records, Census block files, local toolchains and submission copies with student IDs stay outside Git.
